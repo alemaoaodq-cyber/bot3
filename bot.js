@@ -1,24 +1,27 @@
 require('dotenv').config();
 
+const discordTranscripts = require('discord-html-transcripts');
+
 const {
-    Client,
-    GatewayIntentBits,
-    PermissionsBitField,
-    ChannelType,
-    EmbedBuilder,
-    ActionRowBuilder,
-    ButtonBuilder,
-    ButtonStyle
+Client,
+GatewayIntentBits,
+PermissionsBitField,
+ChannelType,
+EmbedBuilder,
+ActionRowBuilder,
+ButtonBuilder,
+ButtonStyle,
+StringSelectMenuBuilder
 } = require('discord.js');
 
 const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildMessages,
-        GatewayIntentBits.MessageContent,
-        GatewayIntentBits.GuildMembers,
-        GatewayIntentBits.DirectMessages
-    ]
+intents: [
+GatewayIntentBits.Guilds,
+GatewayIntentBits.GuildMessages,
+GatewayIntentBits.MessageContent,
+GatewayIntentBits.GuildMembers,
+GatewayIntentBits.DirectMessages
+]
 });
 
 const STAFF_ROLES = process.env.STAFF_ROLE.split(",");
@@ -26,57 +29,80 @@ const APROVADO_ROLES = process.env.APROVADO_ROLE.split(",");
 
 const cooldown = new Set();
 
+const recrutamentos = new Map();
+
 const perguntas = [
-    "Qual seu nick no Roblox?",
-    "Qual sua idade?",
-    "Possui microfone?",
-    "Já participou de algum clã?",
-    "Quanto tempo joga?",
-    "Por que deseja entrar para a GOC?",
-    "Aceita seguir regras e hierarquia?",
-    "Qual seu fuso horário?",
-    "Quanto tempo fica online?",
-    "Possui experiência militar RP?"
+"Qual seu nick no Roblox?",
+"Qual sua idade?",
+"Possui microfone?",
+"Já participou de algum clã?",
+"Quanto tempo joga Entrenched?",
+"Qual sua experiência militar RP?",
+"Por que deseja entrar para a GOC?",
+"Aceita seguir regras e hierarquia?"
 ];
 
 client.once('ready', async () => {
 
-    console.log(`${client.user.tag} online.`);
+```
+console.log(`${client.user.tag} ONLINE`);
 
-    const canal = await client.channels.fetch(process.env.RECRUTAMENTO_CHANNEL);
+const canal = await client.channels.fetch(
+    process.env.RECRUTAMENTO_CHANNEL
+);
 
-    const embed = new EmbedBuilder()
-    .setTitle('🫡 Sistema de Recrutamento GOC')
-    .setDescription(`
-Olá, Estou aqui para Criar seu recrutamento!
+const mensagens = await canal.messages.fetch({ limit: 10 });
 
-Clique no botão abaixo para iniciar o seu Recrutamento!
+const existe = mensagens.find(
+    m =>
+        m.author.id === client.user.id &&
+        m.components.length > 0
+);
+
+if (existe) return;
+
+const embed = new EmbedBuilder()
+.setTitle('🫡 CENTRAL DE RECRUTAMENTO GOC')
+.setDescription(`
+```
+
+Bem-vindo ao sistema oficial de recrutamento da GOC.
+
+Clique no botão abaixo para iniciar seu recrutamento.
+
+🔵 Sistema privado
+🔵 Atendimento militar
+🔵 Avaliação oficial
+🔵 Hierarquia militar GOC
 `)
-    .setColor('#001f4d')
-    .setFooter({
-        text: 'GOC • Sistema Militar'
-    });
+.setColor('#001f4d')
+.setFooter({
+text: 'GOC • Sistema Militar'
+});
 
-    const row = new ActionRowBuilder()
-    .addComponents(
-        new ButtonBuilder()
-        .setCustomId('iniciar_recrutamento')
-        .setLabel('Iniciar recrutamento')
-        .setStyle(ButtonStyle.Primary)
-    );
+```
+const row = new ActionRowBuilder()
+.addComponents(
+    new ButtonBuilder()
+    .setCustomId('recrutar')
+    .setLabel('Iniciar recrutamento')
+    .setStyle(ButtonStyle.Primary)
+);
 
-    canal.send({
-        embeds: [embed],
-        components: [row]
-    });
+canal.send({
+    embeds: [embed],
+    components: [row]
+});
+```
 
 });
 
 client.on('interactionCreate', async (interaction) => {
 
-    if (!interaction.isButton()) return;
+```
+if (interaction.isButton()) {
 
-    if (interaction.customId === 'iniciar_recrutamento') {
+    if (interaction.customId === 'recrutar') {
 
         if (cooldown.has(interaction.user.id)) {
             return interaction.reply({
@@ -86,7 +112,9 @@ client.on('interactionCreate', async (interaction) => {
         }
 
         const existente = interaction.guild.channels.cache.find(
-            c => c.name === `recrutamento-${interaction.user.username.toLowerCase()}`
+            c =>
+                c.name ===
+                `recrutamento-${interaction.user.username.toLowerCase()}`
         );
 
         if (existente) {
@@ -117,6 +145,7 @@ client.on('interactionCreate', async (interaction) => {
         ];
 
         STAFF_ROLES.forEach(role => {
+
             permissoes.push({
                 id: role,
                 allow: [
@@ -124,6 +153,7 @@ client.on('interactionCreate', async (interaction) => {
                     PermissionsBitField.Flags.SendMessages
                 ]
             });
+
         });
 
         const canal = await interaction.guild.channels.create({
@@ -132,99 +162,41 @@ client.on('interactionCreate', async (interaction) => {
             permissionOverwrites: permissoes
         });
 
+        recrutamentos.set(canal.id, {
+            userId: interaction.user.id,
+            respostas: [],
+            etapa: 0
+        });
+
         await interaction.reply({
             content: `✅ Seu recrutamento foi criado: ${canal}`,
             ephemeral: true
         });
 
         const embedInicio = new EmbedBuilder()
-        .setTitle('[GOC] Sistema de recrutamento iniciado')
-        .setDescription('Responda todas as perguntas abaixo.')
-        .setColor('#001f4d');
+        .setTitle('🫡 RECRUTAMENTO GOC INICIADO')
+        .setDescription(`
+```
 
-        const row = new ActionRowBuilder()
-        .addComponents(
-            new ButtonBuilder()
-            .setCustomId('cancelar')
-            .setLabel('Cancelar')
-            .setStyle(ButtonStyle.Danger)
-        );
+Responda todas as perguntas abaixo.
 
+⚠️ Respostas troll ou inadequadas resultarão em reprovação.
+`)
+.setColor('#001f4d');
+
+```
         await canal.send({
             content: `${interaction.user}`,
-            embeds: [embedInicio],
-            components: [row]
+            embeds: [embedInicio]
         });
 
-        const respostas = [];
-
-        for (let i = 0; i < perguntas.length; i++) {
-
-            const perguntaEmbed = new EmbedBuilder()
-            .setTitle(`📋 Pergunta ${i + 1}`)
-            .setDescription(perguntas[i])
-            .setColor('#001f4d');
-
-            await canal.send({
-                embeds: [perguntaEmbed]
-            });
-
-            const collected = await canal.awaitMessages({
-                filter: m => m.author.id === interaction.user.id,
-                max: 1,
-                time: 300000
-            });
-
-            const resposta = collected.first()
-                ? collected.first().content
-                : 'Não respondeu.';
-
-            respostas.push({
-                pergunta: perguntas[i],
-                resposta
-            });
-
-        }
-
-        const resultado = respostas.map(r =>
-            `**${r.pergunta}**\n${r.resposta}`
-        ).join('\n\n');
-
-        const finalEmbed = new EmbedBuilder()
-        .setTitle('📑 Recrutamento Finalizado')
-        .addFields(
-            {
-                name: 'Usuário',
-                value: `${interaction.user}`
-            },
-            {
-                name: 'Data',
-                value: `<t:${Math.floor(Date.now() / 1000)}:F>`
-            },
-            {
-                name: 'Status',
-                value: '⏳ Aguardando avaliação'
-            }
-        )
-        .setDescription(resultado.substring(0, 4000))
+        const perguntaEmbed = new EmbedBuilder()
+        .setTitle('📋 Pergunta 1')
+        .setDescription(perguntas[0])
         .setColor('#001f4d');
 
-        const staffButtons = new ActionRowBuilder()
-        .addComponents(
-            new ButtonBuilder()
-            .setCustomId(`aprovar_${interaction.user.id}`)
-            .setLabel('Aprovar')
-            .setStyle(ButtonStyle.Success),
-
-            new ButtonBuilder()
-            .setCustomId(`reprovar_${interaction.user.id}`)
-            .setLabel('Reprovar')
-            .setStyle(ButtonStyle.Danger)
-        );
-
         await canal.send({
-            embeds: [finalEmbed],
-            components: [staffButtons]
+            embeds: [perguntaEmbed]
         });
 
     }
@@ -251,18 +223,33 @@ client.on('interactionCreate', async (interaction) => {
         }
 
         try {
-            await membro.send('✅ Você foi aprovado na GOC.');
+            await membro.send(
+                '✅ Você foi aprovado no recrutamento da GOC.'
+            );
         } catch {}
 
-        const logChannel = await client.channels.fetch(process.env.LOG_CHANNEL);
+        const attachment =
+            await discordTranscripts.createTranscript(
+                interaction.channel
+            );
 
-        logChannel.send(`
+        const logChannel = await client.channels.fetch(
+            process.env.LOG_CHANNEL
+        );
+
+        await logChannel.send({
+            content: `
+```
+
 ✅ RECRUTAMENTO APROVADO
 
 👤 Usuário: ${membro.user.tag}
 🛡️ Staff: ${interaction.user.tag}
-        `);
+`,
+files: [attachment]
+});
 
+```
         await interaction.reply({
             content: '✅ Recrutamento aprovado.'
         });
@@ -291,18 +278,33 @@ client.on('interactionCreate', async (interaction) => {
         const membro = await interaction.guild.members.fetch(userId);
 
         try {
-            await membro.send('❌ Você foi reprovado na GOC.');
+            await membro.send(
+                '❌ Você foi reprovado no recrutamento da GOC.'
+            );
         } catch {}
 
-        const logChannel = await client.channels.fetch(process.env.LOG_CHANNEL);
+        const attachment =
+            await discordTranscripts.createTranscript(
+                interaction.channel
+            );
 
-        logChannel.send(`
+        const logChannel = await client.channels.fetch(
+            process.env.LOG_CHANNEL
+        );
+
+        await logChannel.send({
+            content: `
+```
+
 ❌ RECRUTAMENTO REPROVADO
 
 👤 Usuário: ${membro.user.tag}
 🛡️ Staff: ${interaction.user.tag}
-        `);
+`,
+files: [attachment]
+});
 
+```
         await interaction.reply({
             content: '❌ Recrutamento reprovado.'
         });
@@ -313,18 +315,154 @@ client.on('interactionCreate', async (interaction) => {
 
     }
 
-    if (interaction.customId === 'cancelar') {
+}
+
+if (interaction.isStringSelectMenu()) {
+
+    if (interaction.customId === 'dias_select') {
 
         await interaction.reply({
-            content: '❌ Recrutamento cancelado.'
+            content: `✅ Dias selecionados: ${interaction.values.join(', ')}`,
+            ephemeral: true
         });
-
-        setTimeout(() => {
-            interaction.channel.delete();
-        }, 3000);
 
     }
 
+}
+```
+
 });
+
+client.on('messageCreate', async (message) => {
+
+```
+if (message.author.bot) return;
+
+const recrutamento = recrutamentos.get(message.channel.id);
+
+if (!recrutamento) return;
+
+if (message.author.id !== recrutamento.userId) return;
+
+recrutamento.respostas.push({
+    pergunta: perguntas[recrutamento.etapa],
+    resposta: message.content
+});
+
+recrutamento.etapa++;
+
+if (recrutamento.etapa === 2) {
+
+    const diasEmbed = new EmbedBuilder()
+    .setTitle('📅 Dias disponíveis')
+    .setDescription(
+        'Selecione os dias que você consegue participar.'
+    )
+    .setColor('#001f4d');
+
+    const menu = new StringSelectMenuBuilder()
+    .setCustomId('dias_select')
+    .setPlaceholder('Selecione os dias')
+    .setMinValues(1)
+    .setMaxValues(7)
+    .addOptions([
+        {
+            label: 'Segunda-feira',
+            value: 'Segunda'
+        },
+        {
+            label: 'Terça-feira',
+            value: 'Terça'
+        },
+        {
+            label: 'Quarta-feira',
+            value: 'Quarta'
+        },
+        {
+            label: 'Quinta-feira',
+            value: 'Quinta'
+        },
+        {
+            label: 'Sexta-feira',
+            value: 'Sexta'
+        },
+        {
+            label: 'Sábado',
+            value: 'Sábado'
+        },
+        {
+            label: 'Domingo',
+            value: 'Domingo'
+        }
+    ]);
+
+    const row = new ActionRowBuilder()
+    .addComponents(menu);
+
+    await message.channel.send({
+        embeds: [diasEmbed],
+        components: [row]
+    });
+
+}
+
+if (recrutamento.etapa >= perguntas.length) {
+
+    const resultado = recrutamento.respostas.map(r =>
+        `**${r.pergunta}**\n${r.resposta}`
+    ).join('\n\n');
+
+    const finalEmbed = new EmbedBuilder()
+    .setTitle('📑 RECRUTAMENTO FINALIZADO')
+    .setDescription(resultado.substring(0, 4000))
+    .addFields(
+        {
+            name: 'Usuário',
+            value: `${message.author}`
+        },
+        {
+            name: 'Status',
+            value: '⏳ Aguardando avaliação'
+        }
+    )
+    .setColor('#001f4d');
+
+    const buttons = new ActionRowBuilder()
+    .addComponents(
+        new ButtonBuilder()
+        .setCustomId(`aprovar_${message.author.id}`)
+        .setLabel('Aprovar')
+        .setStyle(ButtonStyle.Success),
+
+        new ButtonBuilder()
+        .setCustomId(`reprovar_${message.author.id}`)
+        .setLabel('Reprovar')
+        .setStyle(ButtonStyle.Danger)
+    );
+
+    await message.channel.send({
+        embeds: [finalEmbed],
+        components: [buttons]
+    });
+
+    recrutamentos.delete(message.channel.id);
+
+    return;
+}
+
+const perguntaEmbed = new EmbedBuilder()
+.setTitle(`📋 Pergunta ${recrutamento.etapa + 1}`)
+.setDescription(perguntas[recrutamento.etapa])
+.setColor('#001f4d');
+
+await message.channel.send({
+    embeds: [perguntaEmbed]
+});
+```
+
+});
+
+process.on('unhandledRejection', console.error);
+process.on('uncaughtException', console.error);
 
 client.login(process.env.TOKEN);
